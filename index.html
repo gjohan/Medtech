@@ -1,1 +1,1002 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedTech Lab — Equipamiento Médico Corporativo</title>
 
+  <!-- Google Fonts: Dela Gothic One & Archivo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Botpress Edge Webchat Styles -->
+  <link rel="stylesheet" href="https://vdk-viber-runtime-prod.bot.botpress.host/edge/webchat.css" />
+
+  <style>
+    :root {
+      --u: 1px;
+      --bg: #A8C4E0;
+      --ink: #172A45;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Archivo", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Ambient ECG & geometric grid overlay */
+    .waves {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.45;
+      pointer-events: none;
+      background-repeat: repeat;
+      background-size: calc(140 * var(--u)) calc(32 * var(--u));
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='32' viewBox='0 0 140 32'%3E%3Cpath d='M0 16 H 38 L 44 10 L 50 23 L 57 5 L 64 26 L 70 16 H 140' fill='none' stroke='rgba(20,40,70,0.14)' stroke-width='1.1' stroke-linejoin='round'/%3E%3Ccircle cx='105' cy='16' r='1' fill='rgba(20,40,70,0.18)'/%3E%3C/svg%3E");
+    }
+
+    /* Soft viewport vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 75% 70% at 50% 45%,
+        transparent 55%,
+        rgba(12, 24, 44, 0.20) 100%
+      );
+    }
+
+    /* Main scrollable landing wrapper */
+    .landing-shell {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .landing-shell.ready {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .landing-shell {
+        transition: none;
+      }
+    }
+
+    /* Full-screen hero viewport */
+    .hero {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    /* Proportional stage container */
+    .stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: calc(1440 * var(--u));
+      height: calc(900 * var(--u));
+      transform: translate(-50%, -50%);
+    }
+
+    /* Top corporate status badge (desktop) */
+    .corp-tag {
+      position: absolute;
+      left: 50%;
+      top: calc(28 * var(--u));
+      transform: translateX(-50%);
+      z-index: 20;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(8 * var(--u));
+      padding: calc(7 * var(--u)) calc(16 * var(--u));
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      border: calc(1 * var(--u)) solid rgba(255, 255, 255, 0.36);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: max(9px, calc(11 * var(--u)));
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .corp-tag-dot {
+      width: calc(7 * var(--u));
+      height: calc(7 * var(--u));
+      border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 0 calc(3 * var(--u)) rgba(52, 211, 153, 0.25);
+    }
+
+    body.portrait .corp-tag {
+      display: none;
+    }
+
+    /* Calibration turntable ring & shadow */
+    .ring-shadow,
+    .ring {
+      position: absolute;
+      left: 0;
+      top: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .ring-shadow {
+      z-index: 1;
+    }
+
+    .ring {
+      z-index: 2;
+      overflow: hidden;
+    }
+
+    .ring svg,
+    .coupe svg,
+    .prop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Display brand title */
+    .title {
+      position: absolute;
+      margin: 0;
+      left: calc(190 * var(--u));
+      top: calc(632 * var(--u));
+      z-index: 3;
+      font-family: "Dela Gothic One", sans-serif;
+      font-weight: 400;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      color: var(--ink);
+      pointer-events: none;
+    }
+
+    body.portrait .title {
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+
+    /* Circular medical equipment pods & shadows */
+    .coupe-shadow {
+      position: absolute;
+      left: 0;
+      top: 0;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(15, 28, 50, 0.30) 0%,
+        rgba(15, 28, 50, 0.14) 48%,
+        transparent 70%
+      );
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .coupe {
+      position: absolute;
+      left: 0;
+      top: 0;
+      display: block;
+      pointer-events: none;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    .coupe-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+    }
+
+    /* Clinical edge instruments */
+    .prop {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 5;
+      pointer-events: none;
+      transform-origin: center center;
+      filter: drop-shadow(0 calc(6 * var(--u)) calc(8 * var(--u)) rgba(15, 28, 50, 0.22));
+      will-change: transform;
+    }
+
+    /* Active category title */
+    .flavour {
+      position: absolute;
+      margin: 0;
+      left: calc(190 * var(--u));
+      top: calc(505 * var(--u));
+      z-index: 6;
+      font-weight: 700;
+      font-size: max(11px, calc(21 * var(--u)));
+      line-height: 1.28;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--ink);
+      will-change: transform, opacity;
+    }
+
+    body.portrait .flavour {
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: max(11px, calc(17 * var(--u)));
+    }
+
+    /* Scroll cue link to chat section */
+    .chat-anchor-link {
+      position: absolute;
+      left: calc(190 * var(--u));
+      top: calc(578 * var(--u));
+      z-index: 6;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(8 * var(--u));
+      padding: calc(8 * var(--u)) calc(14 * var(--u));
+      border-radius: calc(8 * var(--u));
+      border: calc(1.5 * var(--u)) solid color-mix(in srgb, var(--ink) 45%, transparent);
+      background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: max(9px, calc(11.5 * var(--u)));
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .chat-anchor-link:hover {
+      background: rgba(255, 255, 255, 0.42);
+      border-color: var(--ink);
+    }
+
+    body.portrait .chat-anchor-link {
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: max(9px, calc(11 * var(--u)));
+      white-space: nowrap;
+    }
+
+    /* Clean frameless embedded Botpress chat section */
+    .chat-section {
+      position: relative;
+      z-index: 15;
+      width: 100%;
+      max-width: min(1062px, calc(100vw - 32px));
+      margin: clamp(-48px, calc(-42 * var(--u)), -12px) auto 56px;
+      padding: 0;
+    }
+
+    .chat-card {
+      width: 100%;
+      border-radius: 20px;
+      background: #ffffff;
+      border: 1.5px solid color-mix(in srgb, var(--ink) 28%, rgba(255, 255, 255, 0.7));
+      box-shadow: 0 24px 60px rgba(12, 24, 44, 0.18);
+      overflow: hidden;
+    }
+
+    #edge-chat {
+      width: 100%;
+      height: 600px;
+      display: block;
+    }
+
+    @media (max-width: 640px) {
+      #edge-chat {
+        height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="waves" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <div class="landing-shell" id="landingShell">
+    <main class="hero" id="hero" aria-label="MedTech Lab Corporativo">
+      <div class="corp-tag" aria-label="División Corporativa de Equipos Médicos">
+        <span class="corp-tag-dot" aria-hidden="true"></span>
+        <span>DIVISIÓN HOSPITALARIA • ASESORÍA ESPECIALIZADA</span>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="ring-shadow" id="ringShadow"></div>
+        <div class="ring" id="ring"></div>
+        <h1 class="title" id="title">MEDTECH LAB</h1>
+        <p class="flavour" id="flavour">DIAGNÓSTICO</p>
+        <a class="chat-anchor-link" id="chatAnchorLink" href="#edge-chat">
+          <span>CONSULTAR EN EL CHAT</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+      </div>
+    </main>
+
+    <!-- Frameless embedded Botpress chat section -->
+    <section class="chat-section" aria-label="Chat de Equipos Médicos">
+      <div class="chat-card">
+        <div id="edge-chat" style="height: 600px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Botpress Edge Webchat Script -->
+  <script src="https://vdk-viber-runtime-prod.bot.botpress.host/edge/webchat.js"></script>
+  <script>
+    (() => {
+      // Mount Botpress Edge Webchat in embed mode once
+      let botpressMounted = false;
+      function mountEmbeddedBotpress() {
+        if (botpressMounted) return;
+        const targetEl = document.getElementById('edge-chat');
+        if (!targetEl) return;
+        botpressMounted = true;
+
+        const baseUrl = 'https://vdk-viber-runtime-prod.bot.botpress.host';
+        const botId = 'f3ca7bde-61e8-4154-b4e1-9ccb237a4ef6';
+
+        fetch(`${baseUrl}/edge/bots/${botId}/config`)
+          .then((res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+          })
+          .then(({ webchat }) => {
+            if (window.VdkEdgeWebchat && typeof window.VdkEdgeWebchat.mount === 'function') {
+              window.VdkEdgeWebchat.mount({
+                ...webchat,
+                mode: 'embed',
+                baseUrl,
+                botId,
+                target: targetEl
+              });
+            }
+          })
+          .catch((err) => {
+            console.warn('Botpress embed initialization notice:', err);
+          });
+      }
+
+      // Helper to wrap each circular equipment illustration with uniform bezel & calibration ring
+      function buildDeviceBadge(idPrefix, strokeColor, dashColor, innerGraphics) {
+        return `
+          <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <radialGradient id="${idPrefix}Bezel" cx="45%" cy="40%" r="55%">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="72%" stop-color="#E2E8F0"/>
+                <stop offset="100%" stop-color="#64748B"/>
+              </radialGradient>
+            </defs>
+            <circle cx="250" cy="250" r="236" fill="url(#${idPrefix}Bezel)" stroke="${strokeColor}" stroke-width="5"/>
+            <circle cx="250" cy="250" r="218" fill="none" stroke="${dashColor}" stroke-width="2" stroke-dasharray="8 6"/>
+            ${innerGraphics}
+          </svg>
+        `;
+      }
+
+      // Five medical equipment categories (no text badges inside illustrations)
+      const CATEGORIES = [
+        {
+          name: 'DIAGNÓSTICO',
+          bg: '#A8C4E0',
+          ink: '#172A45',
+          svg: buildDeviceBadge('diag', '#475569', '#CBD5E1', `
+            <rect x="112" y="106" width="276" height="176" rx="22" fill="#334155" stroke="#0F172A" stroke-width="4"/>
+            <rect x="128" y="122" width="244" height="144" rx="14" fill="#0F172A" stroke="#38BDF8" stroke-width="2.5"/>
+            <path d="M250 140 L166 246 A125 125 0 0 0 334 246 Z" fill="rgba(56,189,248,0.14)" stroke="#38BDF8" stroke-width="2"/>
+            <path d="M250 140 L194 246 M250 140 L222 248 M250 140 L250 250 M250 140 L278 248 M250 140 L306 246" stroke="#7DD3FC" stroke-width="1.2" opacity="0.65"/>
+            <ellipse cx="250" cy="202" rx="48" ry="22" fill="none" stroke="#34D399" stroke-width="2.5"/>
+            <circle cx="250" cy="202" r="9" fill="#38BDF8"/>
+            <rect x="124" y="298" width="252" height="84" rx="18" fill="#F8FAFC" stroke="#64748B" stroke-width="3"/>
+            <circle cx="176" cy="340" r="18" fill="#E2E8F0" stroke="#334155" stroke-width="2.5"/>
+            <circle cx="226" cy="340" r="14" fill="#0284C7" stroke="#0F172A" stroke-width="2"/>
+            <rect x="256" y="322" width="104" height="36" rx="10" fill="#1E293B"/>
+            <path d="M268 340 H348" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+          `)
+        },
+        {
+          name: 'RESPIRATORIO',
+          bg: '#A3D4C8',
+          ink: '#133830',
+          svg: buildDeviceBadge('resp', '#0F766E', '#99F6E4', `
+            <rect x="116" y="114" width="268" height="162" rx="22" fill="#1E293B" stroke="#0F172A" stroke-width="4"/>
+            <rect x="134" y="132" width="232" height="126" rx="12" fill="#062826" stroke="#2DD4BF" stroke-width="2.5"/>
+            <path d="M148 202 H182 L192 162 L208 162 L216 202 H268 L278 162 L294 162 L302 202 H352" fill="none" stroke="#2DD4BF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="186" cy="332" r="40" fill="#F8FAFC" stroke="#0F766E" stroke-width="4"/>
+            <circle cx="186" cy="332" r="24" fill="#CCFBF1" stroke="#0D9488" stroke-width="2.5"/>
+            <circle cx="186" cy="332" r="10" fill="#0F766E"/>
+            <circle cx="314" cy="332" r="40" fill="#F8FAFC" stroke="#0284C7" stroke-width="4"/>
+            <circle cx="314" cy="332" r="24" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5"/>
+            <circle cx="314" cy="332" r="10" fill="#0369A1"/>
+          `)
+        },
+        {
+          name: 'MONITOREO<br>CLÍNICO',
+          bg: '#E6D7C3',
+          ink: '#2B2927',
+          svg: buildDeviceBadge('mon', '#475569', '#CBD5E1', `
+            <rect x="108" y="118" width="284" height="218" rx="22" fill="#0F172A" stroke="#334155" stroke-width="5"/>
+            <rect x="126" y="136" width="248" height="182" rx="12" fill="#091322" stroke="#38BDF8" stroke-width="2"/>
+            <path d="M140 184 H184 L194 152 L206 216 L218 168 L228 184 H356" fill="none" stroke="#34D399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M140 256 Q175 224 210 256 T280 256 T356 256" fill="none" stroke="#38BDF8" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="148" y="352" width="204" height="28" rx="10" fill="#E2E8F0" stroke="#64748B" stroke-width="2.5"/>
+            <circle cx="182" cy="366" r="6" fill="#EF4444"/>
+            <circle cx="226" cy="366" r="6" fill="#38BDF8"/>
+            <circle cx="272" cy="366" r="6" fill="#F59E0B"/>
+            <circle cx="318" cy="366" r="6" fill="#10B981"/>
+          `)
+        },
+        {
+          name: 'EMERGENCIAS<br>Y UCI',
+          bg: '#C5C8E0',
+          ink: '#22254A',
+          svg: buildDeviceBadge('uci', '#3730A3', '#C7D2FE', `
+            <rect x="120" y="116" width="260" height="268" rx="28" fill="#F8FAFC" stroke="#334155" stroke-width="4"/>
+            <rect x="142" y="138" width="216" height="122" rx="14" fill="#0F172A" stroke="#F43F5E" stroke-width="2.5"/>
+            <rect x="234" y="162" width="32" height="74" rx="8" fill="#F43F5E"/>
+            <rect x="213" y="183" width="74" height="32" rx="8" fill="#F43F5E"/>
+            <rect x="146" y="282" width="96" height="80" rx="16" fill="#E2E8F0" stroke="#475569" stroke-width="3"/>
+            <rect x="258" y="282" width="96" height="80" rx="16" fill="#E2E8F0" stroke="#475569" stroke-width="3"/>
+            <circle cx="194" cy="322" r="14" fill="#0F172A"/>
+            <circle cx="306" cy="322" r="14" fill="#0F172A"/>
+          `)
+        },
+        {
+          name: 'QUIRÓFANO',
+          bg: '#B5DCE8',
+          ink: '#143647',
+          svg: buildDeviceBadge('or', '#0369A1', '#BAE6FD', `
+            <circle cx="250" cy="250" r="144" fill="rgba(56,189,248,0.22)"/>
+            <circle cx="250" cy="250" r="118" fill="#F8FAFC" stroke="#1E293B" stroke-width="4.5"/>
+            <circle cx="250" cy="250" r="88" fill="#0F172A" stroke="#38BDF8" stroke-width="2.5"/>
+            <circle cx="250" cy="182" r="11" fill="#F0F9FF"/>
+            <circle cx="309" cy="216" r="11" fill="#F0F9FF"/>
+            <circle cx="309" cy="284" r="11" fill="#F0F9FF"/>
+            <circle cx="250" cy="318" r="11" fill="#F0F9FF"/>
+            <circle cx="191" cy="284" r="11" fill="#F0F9FF"/>
+            <circle cx="191" cy="216" r="11" fill="#F0F9FF"/>
+            <circle cx="250" cy="250" r="26" fill="#CBD5E1" stroke="#334155" stroke-width="3"/>
+            <circle cx="250" cy="250" r="10" fill="#0284C7"/>
+          `)
+        }
+      ];
+
+      // Tabletop clinical instruments
+      const PROP_SVGS = {
+        cone: {
+          w: 220,
+          h: 250,
+          svg: `
+            <svg viewBox="0 0 220 250" xmlns="http://www.w3.org/2000/svg">
+              <path d="M18 14 C 95 24, 148 76, 134 148" fill="none" stroke="#1E293B" stroke-width="18" stroke-linecap="round"/>
+              <path d="M18 14 C 95 24, 148 76, 134 148" fill="none" stroke="#475569" stroke-width="6" stroke-linecap="round" opacity="0.5"/>
+              <rect x="122" y="132" width="22" height="32" rx="6" transform="rotate(14 133 148)" fill="#CBD5E1" stroke="#334155" stroke-width="2"/>
+              <circle cx="122" cy="186" r="46" fill="#E2E8F0" stroke="#1E293B" stroke-width="3"/>
+              <circle cx="122" cy="186" r="36" fill="#0F172A" stroke="#CBD5E1" stroke-width="2"/>
+              <circle cx="122" cy="186" r="28" fill="#1E293B"/>
+              <circle cx="122" cy="186" r="9" fill="#38BDF8"/>
+            </svg>
+          `
+        },
+        rasp: {
+          w: 140,
+          h: 135,
+          svg: `
+            <svg viewBox="0 0 140 135" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(-24 70 68)">
+                <rect x="16" y="34" width="110" height="14" rx="7" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+                <circle cx="116" cy="41" r="4" fill="#FEF08A"/>
+                <rect x="34" y="34" width="12" height="14" fill="#0284C7"/>
+                <path d="M24 76 L112 64 L112 72 L38 82 L112 92 L112 100 L24 88 Z" fill="#CBD5E1" stroke="#475569" stroke-width="2" stroke-linejoin="round"/>
+                <circle cx="30" cy="82" r="7" fill="#334155"/>
+              </g>
+            </svg>
+          `
+        },
+        blue: {
+          w: 185,
+          h: 160,
+          svg: `
+            <svg viewBox="0 0 185 160" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(18 82 78)">
+                <path d="M36 42 H112 Q128 42 128 58 V74 Q128 86 112 86 H84 L74 128 Q70 138 58 136 L46 134 Q36 130 40 118 L50 86 H36 Q26 86 26 64 Q26 42 36 42 Z" fill="#F8FAFC" stroke="#64748B" stroke-width="2.5"/>
+                <rect x="64" y="52" width="46" height="22" rx="5" fill="#0F172A"/>
+                <path d="M72 63 H102" stroke="#34D399" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="32" cy="64" r="6" fill="#0284C7"/>
+              </g>
+              <g transform="translate(106, 92) rotate(-15)">
+                <rect x="0" y="0" width="64" height="38" rx="12" fill="#1E293B" stroke="#94A3B8" stroke-width="2.5"/>
+                <rect x="10" y="8" width="32" height="22" rx="4" fill="#091322"/>
+                <path d="M15 20 H22 L25 14 L29 24 L32 19 H37" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="51" cy="19" r="5" fill="#10B981"/>
+              </g>
+            </svg>
+          `
+        },
+        spoonL: {
+          w: 230,
+          h: 210,
+          svg: `
+            <svg viewBox="0 0 230 210" xmlns="http://www.w3.org/2000/svg">
+              <g transform="translate(115, 105) rotate(-42) translate(-115, -105)">
+                <path d="M12 96 L154 96 L218 102 L218 105 L154 103 L12 103 Z" fill="#CBD5E1" stroke="#334155" stroke-width="1.5"/>
+                <path d="M12 114 L154 114 L218 108 L218 105 L154 107 L12 107 Z" fill="#CBD5E1" stroke="#334155" stroke-width="1.5"/>
+                <rect x="10" y="96" width="12" height="18" rx="4" fill="#334155"/>
+                <path d="M74 97 V102 M82 97 V102 M90 97 V102 M98 97 V102 M106 97 V102" stroke="#475569" stroke-width="2"/>
+                <path d="M74 108 V113 M82 108 V113 M90 108 V113 M98 108 V113 M106 108 V113" stroke="#475569" stroke-width="2"/>
+              </g>
+            </svg>
+          `
+        },
+        spoonR: {
+          w: 230,
+          h: 210,
+          svg: `
+            <svg viewBox="0 0 230 210" xmlns="http://www.w3.org/2000/svg">
+              <g transform="translate(115, 105) rotate(42) translate(-115, -105)">
+                <rect x="76" y="98" width="142" height="14" rx="7" fill="#CBD5E1" stroke="#334155" stroke-width="1.5"/>
+                <path d="M110 99 V111 M118 99 V111 M126 99 V111 M168 99 V111 M176 99 V111 M184 99 V111" stroke="#475569" stroke-width="2"/>
+                <path d="M76 101 L28 103 L12 94 L10 97 L26 107 L76 109 Z" fill="#E2E8F0" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="146" cy="105" r="4" fill="#0284C7"/>
+              </g>
+            </svg>
+          `
+        }
+      };
+
+      const PROP_KEYS = ['cone', 'rasp', 'blue', 'spoonL', 'spoonR'];
+      const COUPE_FILL = 0.985;
+      const BAND = (462.5 + 354) / 2 / 462.5;
+
+      const root = document.documentElement;
+      const landingShell = document.getElementById('landingShell');
+      const stage = document.getElementById('stage');
+      const ringShadowEl = document.getElementById('ringShadow');
+      const ringEl = document.getElementById('ring');
+      const titleEl = document.getElementById('title');
+      const flavourEl = document.getElementById('flavour');
+      const chatAnchorLink = document.getElementById('chatAnchorLink');
+
+      // Smooth scroll to embedded chat section
+      chatAnchorLink.addEventListener('click', (e) => {
+        const target = document.getElementById('edge-chat');
+        if (target) {
+          e.preventDefault();
+          target.scrollIntoView({ behavior: isReducedMotion ? 'auto' : 'smooth', block: 'start' });
+        }
+      });
+
+      // Reduced motion preference
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let isReducedMotion = reducedMotionQuery.matches;
+      reducedMotionQuery.addEventListener('change', (e) => {
+        isReducedMotion = e.matches;
+      });
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16)
+        ];
+      }
+
+      function lerpRgb(c1, c2, t) {
+        const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+        const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+        const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+        return `rgb(${r}, ${g}, ${b})`;
+      }
+
+      const PALETTE = CATEGORIES.map((item) => ({
+        name: item.name,
+        bgRgb: hexToRgb(item.bg),
+        inkRgb: hexToRgb(item.ink)
+      }));
+
+      // Cubic-bezier(0.42, 0, 0.58, 1) numerical solver
+      function cubicBezier(x1, y1, x2, y2) {
+        const cx = 3 * x1;
+        const bx = 3 * (x2 - x1) - cx;
+        const ax = 1 - cx - bx;
+
+        const cy = 3 * y1;
+        const by = 3 * (y2 - y1) - cy;
+        const ay = 1 - cy - by;
+
+        const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+        const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+        const sampleDerivX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+
+        return function solve(x) {
+          if (x <= 0) return 0;
+          if (x >= 1) return 1;
+          let t = x;
+          for (let i = 0; i < 8; i++) {
+            const dx = sampleX(t) - x;
+            if (Math.abs(dx) < 1e-6) break;
+            const d = sampleDerivX(t);
+            if (Math.abs(d) < 1e-6) break;
+            t -= dx / d;
+          }
+          t = Math.max(0, Math.min(1, t));
+          return sampleY(t);
+        };
+      }
+
+      const easeTurn = cubicBezier(0.42, 0, 0.58, 1);
+
+      const coupeEls = [];
+      const coupeShadowEls = [];
+      const propEls = {};
+
+      let metrics = {
+        u: 1,
+        R: 430,
+        big: 470,
+        small: 292,
+        cx: 720,
+        cy: -12,
+        ringD: 974.28
+      };
+
+      let step = 0;
+      let currentP = 0;
+      let phaseStart = null;
+      let lastFrameTime = null;
+      let displayedCategoryIndex = 0;
+
+      function buildTurntableRingSVG() {
+        const outerR = 462.5;
+        const innerR = 354;
+        const midR = (outerR + innerR) / 2;
+        let ticks = '';
+
+        for (let deg = 0; deg < 360; deg += 6) {
+          const isMajor = deg % 30 === 0;
+          const isStep = deg % 72 === 0;
+          const r1 = isStep ? innerR + 10 : isMajor ? innerR + 14 : innerR + 18;
+          const r2 = isStep ? outerR - 10 : isMajor ? outerR - 14 : outerR - 18;
+          const rad = (deg * Math.PI) / 180;
+          const x1 = (512 + r1 * Math.cos(rad)).toFixed(2);
+          const y1 = (512 + r1 * Math.sin(rad)).toFixed(2);
+          const x2 = (512 + r2 * Math.cos(rad)).toFixed(2);
+          const y2 = (512 + r2 * Math.sin(rad)).toFixed(2);
+          const stroke = isStep ? '#0284C7' : isMajor ? '#64748B' : '#94A3B8';
+          const sw = isStep ? '3' : isMajor ? '2' : '1.2';
+          ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" opacity="${isStep ? '0.85' : '0.55'}"/>`;
+        }
+
+        ringEl.innerHTML = `
+          <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ringSurface" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="35%" stop-color="#F1F5F9"/>
+                <stop offset="70%" stop-color="#E2E8F0"/>
+                <stop offset="100%" stop-color="#F8FAFC"/>
+              </linearGradient>
+              <mask id="annulusMask">
+                <rect width="1024" height="1024" fill="black"/>
+                <circle cx="512" cy="512" r="${outerR}" fill="white"/>
+                <circle cx="512" cy="512" r="${innerR}" fill="black"/>
+              </mask>
+            </defs>
+            <g mask="url(#annulusMask)">
+              <circle cx="512" cy="512" r="${outerR}" fill="url(#ringSurface)"/>
+              <circle cx="512" cy="512" r="${outerR - 3}" fill="none" stroke="#94A3B8" stroke-width="5"/>
+              <circle cx="512" cy="512" r="${innerR + 3}" fill="none" stroke="#94A3B8" stroke-width="5"/>
+              <circle cx="512" cy="512" r="${midR}" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="12 8"/>
+              ${ticks}
+            </g>
+          </svg>
+        `;
+      }
+
+      function buildElements() {
+        buildTurntableRingSVG();
+
+        const frag = document.createDocumentFragment();
+        CATEGORIES.forEach((item) => {
+          const shadow = document.createElement('div');
+          shadow.className = 'coupe-shadow';
+          frag.appendChild(shadow);
+          coupeShadowEls.push(shadow);
+
+          const pod = document.createElement('div');
+          pod.className = 'coupe';
+          pod.setAttribute('aria-hidden', 'true');
+          pod.innerHTML = `<div class="coupe-frame">${item.svg}</div>`;
+
+          frag.appendChild(pod);
+          coupeEls.push(pod);
+        });
+
+        PROP_KEYS.forEach((key) => {
+          const prop = document.createElement('div');
+          prop.className = 'prop';
+          prop.setAttribute('aria-hidden', 'true');
+          prop.innerHTML = PROP_SVGS[key].svg;
+          frag.appendChild(prop);
+          propEls[key] = prop;
+        });
+
+        stage.insertBefore(frag, flavourEl);
+      }
+
+      function fitTitle(targetUnits, u) {
+        titleEl.style.fontSize = '100px';
+        const measured = titleEl.getBoundingClientRect().width;
+        if (measured > 0) {
+          const fittedPx = (100 * targetUnits * u) / measured;
+          titleEl.style.fontSize = `${fittedPx}px`;
+        }
+      }
+
+      function computeLayout() {
+        const W = Math.max(1, window.innerWidth);
+        const H = Math.max(1, window.innerHeight);
+        const portrait = (W / H) < 0.9;
+
+        let u, stageW, sh;
+        if (portrait) {
+          document.body.classList.add('portrait');
+          u = Math.max(0.2, Math.min(W / 390, H / 760));
+          sh = H / u;
+          stageW = 390;
+          stage.style.width = `${390 * u}px`;
+          stage.style.height = `${sh * u}px`;
+        } else {
+          document.body.classList.remove('portrait');
+          u = Math.max(0.2, H < 560 ? Math.min(W / 1440, H / 770) : Math.min(W / 1440, H / 900));
+          stageW = 1440;
+          stage.style.width = `${1440 * u}px`;
+          stage.style.height = `${900 * u}px`;
+        }
+
+        root.style.setProperty('--u', `${u}px`);
+
+        const R = portrait ? 222 : 430;
+        const big = portrait ? 262 : 470;
+        const small = portrait ? 158 : 292;
+
+        let bowlY, copyTop, titleTop;
+        if (portrait) {
+          const stackH = big + 22 + 112 + 18 + 50;
+          const top = 42;
+          const avail = sh - 60 - top;
+          bowlY = top + Math.max(0, (avail - stackH) * 0.45) + big / 2;
+          copyTop = bowlY + big / 2 + 22;
+          titleTop = copyTop + 126;
+
+          flavourEl.style.top = `${copyTop * u}px`;
+          chatAnchorLink.style.top = `${(copyTop + 62) * u}px`;
+          titleEl.style.top = `${titleTop * u}px`;
+        } else {
+          bowlY = 418;
+          flavourEl.style.top = '';
+          chatAnchorLink.style.top = '';
+          titleEl.style.top = '';
+        }
+
+        const cx = stageW / 2;
+        const cy = bowlY - R;
+        const D = (2 * R) / BAND;
+
+        metrics = { u, R, big, small, cx, cy, ringD: D };
+
+        const riPx = (D / 2) * (354 / 462.5) * u;
+        const roPx = (D / 2) * u;
+
+        ringEl.style.width = `${D * u}px`;
+        ringEl.style.height = `${D * u}px`;
+
+        const maskGrad = `radial-gradient(circle closest-side, transparent ${(riPx - 1).toFixed(2)}px, #000 ${(riPx + 0.5).toFixed(2)}px, #000 ${(roPx - 1.5).toFixed(2)}px, transparent ${roPx.toFixed(2)}px)`;
+        ringEl.style.maskImage = maskGrad;
+        ringEl.style.webkitMaskImage = maskGrad;
+
+        ringShadowEl.style.width = `${D * u}px`;
+        ringShadowEl.style.height = `${D * u}px`;
+        ringShadowEl.style.transform = `translate(${(cx - D / 2) * u}px, ${(cy - D / 2 + 10) * u}px)`;
+        ringShadowEl.style.background = `radial-gradient(circle closest-side, transparent ${Math.max(0, riPx - 10 * u).toFixed(2)}px, rgba(15,28,50,.16) ${(riPx + 6 * u).toFixed(2)}px, rgba(15,28,50,.16) ${(roPx - 4 * u).toFixed(2)}px, transparent ${(roPx + 14 * u).toFixed(2)}px)`;
+
+        const propPlacements = portrait
+          ? {
+              cone:   [-50, bowlY + 150, 104, -14],
+              rasp:   [-26, bowlY + 250, 70, 0],
+              blue:   [312, bowlY + 170, 96, 0],
+              spoonL: [-44, Math.max(titleTop, sh - 170) + 62, 150, 0],
+              spoonR: [284, Math.max(titleTop, sh - 170) + 62, 150, 0]
+            }
+          : {
+              cone:   [-34, 168, 190, -14],
+              rasp:   [34, 340, 118, 0],
+              blue:   [1238, 360, 168, 0],
+              spoonL: [86, 760, 210, 0],
+              spoonR: [1146, 760, 210, 0]
+            };
+
+        PROP_KEYS.forEach((key) => {
+          const [px, py, pw, rot] = propPlacements[key];
+          const { w: bw, h: bh } = PROP_SVGS[key];
+          const s = pw / bw;
+          const el = propEls[key];
+          el.style.width = `${pw * u}px`;
+          el.style.height = `${bh * s * u}px`;
+          el.style.transform = `translate(${px * u}px, ${py * u}px) rotate(${rot}deg)`;
+        });
+
+        fitTitle(portrait ? 350 : 1062, u);
+        renderFrame(currentP);
+      }
+
+      function renderFrame(p) {
+        const { u, R, big, small, cx, cy, ringD } = metrics;
+
+        const ringTx = (cx - ringD / 2) * u;
+        const ringTy = (cy - ringD / 2) * u;
+        const ringRot = isReducedMotion ? 0 : p * 72;
+        ringEl.style.transform = `translate(${ringTx}px, ${ringTy}px) rotate(${ringRot}deg)`;
+
+        const coupeSize = big / COUPE_FILL;
+        const shadowSize = 1.12 * big;
+        const ratio = small / big;
+
+        for (let i = 0; i < 5; i++) {
+          let diff = (((i - p) % 5) + 5) % 5;
+          if (diff >= 2.5) diff -= 5;
+
+          const angleRad = ((90 - diff * 72) * Math.PI) / 180;
+          const x = cx + R * Math.cos(angleRad);
+          const y = cy + R * Math.sin(angleRad);
+
+          const ad = Math.abs(diff);
+          const scale = ad <= 1 ? 1 + (ratio - 1) * ad : ratio - (ad - 1) * 0.08;
+          const rotation = isReducedMotion ? 0 : (p - i) * 72;
+          const z = 4 + Math.round(100 - ad * 20);
+
+          const coupe = coupeEls[i];
+          coupe.style.width = `${coupeSize * u}px`;
+          coupe.style.height = `${coupeSize * u}px`;
+          coupe.style.zIndex = z;
+          coupe.style.transform = `translate(${(x - coupeSize / 2) * u}px, ${(y - coupeSize / 2) * u}px) scale(${scale}) rotate(${rotation}deg)`;
+
+          const shadow = coupeShadowEls[i];
+          const sy = y + 0.05 * big * scale;
+          shadow.style.width = `${shadowSize * u}px`;
+          shadow.style.height = `${shadowSize * u}px`;
+          shadow.style.zIndex = z - 1;
+          shadow.style.transform = `translate(${(x - shadowSize / 2) * u}px, ${(sy - shadowSize / 2) * u}px) scale(${scale})`;
+        }
+
+        const idx = ((Math.floor(p) % 5) + 5) % 5;
+        const nextIdx = (idx + 1) % 5;
+        const t = p - Math.floor(p);
+
+        const bgStr = lerpRgb(PALETTE[idx].bgRgb, PALETTE[nextIdx].bgRgb, t);
+        const inkStr = lerpRgb(PALETTE[idx].inkRgb, PALETTE[nextIdx].inkRgb, t);
+
+        document.body.style.backgroundColor = bgStr;
+        root.style.setProperty('--bg', bgStr);
+        root.style.setProperty('--ink', inkStr);
+
+        if (t < 0.5) {
+          if (displayedCategoryIndex !== idx) {
+            flavourEl.innerHTML = PALETTE[idx].name;
+            displayedCategoryIndex = idx;
+          }
+          const opacity = 1 - 2 * t;
+          const dy = -2 * t * 8 * u;
+          flavourEl.style.opacity = opacity.toFixed(4);
+          flavourEl.style.transform = `translateY(${dy.toFixed(2)}px)`;
+        } else {
+          if (displayedCategoryIndex !== nextIdx) {
+            flavourEl.innerHTML = PALETTE[nextIdx].name;
+            displayedCategoryIndex = nextIdx;
+          }
+          const opacity = 1 - 2 * (1 - t);
+          const dy = 2 * (1 - t) * 8 * u;
+          flavourEl.style.opacity = opacity.toFixed(4);
+          flavourEl.style.transform = `translateY(${dy.toFixed(2)}px)`;
+        }
+      }
+
+      function tick(now) {
+        if (phaseStart === null) {
+          phaseStart = now;
+          lastFrameTime = now;
+        }
+
+        const gap = now - lastFrameTime;
+        if (gap > 250) {
+          phaseStart += gap;
+        }
+        lastFrameTime = now;
+
+        const HOLD = isReducedMotion ? 3000 : 1400;
+        const TURN = isReducedMotion ? 1 : 500;
+        const CYCLE = HOLD + TURN;
+
+        let e = now - phaseStart;
+        if (e >= CYCLE) {
+          const stepsPassed = Math.floor(e / CYCLE);
+          step = (step + stepsPassed) % 5;
+          phaseStart += stepsPassed * CYCLE;
+          e = now - phaseStart;
+        }
+
+        if (e < HOLD) {
+          currentP = step;
+        } else {
+          const rawT = (e - HOLD) / TURN;
+          currentP = step + (isReducedMotion ? 1 : easeTurn(rawT));
+        }
+
+        renderFrame(currentP);
+        requestAnimationFrame(tick);
+      }
+
+      async function init() {
+        await document.fonts.ready;
+
+        buildElements();
+        computeLayout();
+        mountEmbeddedBotpress();
+
+        window.addEventListener('resize', computeLayout);
+
+        landingShell.classList.add('ready');
+        requestAnimationFrame((now) => {
+          phaseStart = now;
+          lastFrameTime = now;
+          requestAnimationFrame(tick);
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
